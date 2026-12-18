@@ -1,0 +1,277 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, getDoc, deleteDoc,
+  addDoc, onSnapshot, serverTimestamp, writeBatch }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
+
+if (firebaseConfig.apiKey.startsWith("ISI_")) { $s(); }
+function $s(){ document.addEventListener("DOMContentLoaded", () => document.getElementById("setup").hidden = false); }
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+
+const SEED = `52260001|MOCHAMAD REYFHO RAFYAN
+52260002|NASYWA ZAKKIYAH TAFSIR
+52260004|LEILANIA HAMILTON SOARES BELO
+52260007|MUHAMMAD FATHIR FIRDAUS
+52260008|ERIN NEISYA
+52260009|MIDORI SUYEN TIFANNY OYAMORI
+52260013|ANGELINA ANDREA ANANDA
+52260014|KHANZA ARDELIA SUMARDI
+52260015|VALENTINO EURO PRATAMA MIFTAKHUL HUDA
+52260016|ARJUNA AGUS TRIMONO SITOMPUL
+52260018|SAMUEL CHRISTOPHER WANCA
+52260019|DEWI WULAN
+52260020|ABYAZ FARIZKY WINARTO
+52260021|RIFKY PUTRA PRADITIA
+52260022|LAMTAMA SITORUS
+52260023|AISYAH SHABIRA ARYAND
+52260024|AFNAN NUR FAKHRU ARIFIN
+52260025|NISRIINA SELO DESTYANTI
+52260027|BAYU FACHRI
+52260028|VINSHEILLA CHRISTIE
+52260029|JESEN
+52260030|FAUZYYAH AZKA HAURA
+52260031|AYU RAHMADANI
+52260032|KHALIFAH KHAIRUNNISA ARIANTO
+52260033|SAUT BONA SOGIT SILALAHI
+52260034|FIORELA NATANYA BR BARUS
+52260035|ORIZA SYATIFA
+52260036|ARUM SUCI NURI MAULIDA
+52260037|HASHIF SYAH JIHAN
+52260038|FATHIYYA ARINI HARAHAP
+52260039|ABYAN FATHIN PRADAFI
+52260040|KIRANI DEWI ANGGI ANJANI
+52260041|ANGELINA AURELIA MANALU
+52260042|CAWAN SEPTIADI
+52260043|MUHAMMAD KHOLIF ADDAYYAN
+52260044|FADILAH AL ZIDNY
+52260045|NADIA SAVAIRA RIZQIN
+52260046|ANISA ZAHRA
+52260050|FADLI NAFSIN
+52260048|MANISYA DESHA NATHA LAILY
+52260047|ROSS KATHRIN V TEKU
+52260051|WAHYU DARMAWAN`.split("\n").map(l => { const [nim, nama] = l.split("|"); return { nim, nama }; });
+
+
+// Rekap lama dari Google Sheet (nominal dalam ribuan rupiah): Sep, Okt, Nov, Des, Jan, Feb
+const MONTH_KEYS = ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02"];
+const PAID = `52260001:10,10,0,0,10,5
+52260002:10,10,0,0,0,0
+52260004:10,10,0,0,0,0
+52260007:10,10,0,0,10,0
+52260008:10,10,0,0,0,0
+52260009:10,10,0,0,10,10
+52260013:10,0,0,0,0,0
+52260014:10,10,0,0,0,0
+52260015:10,0,0,0,0,0
+52260016:10,8.5,0,0,0,0
+52260018:10,10,0,0,0,0
+52260019:10,10,0,0,0,0
+52260020:10,0,0,0,0,0
+52260021:10,10,0,0,10,10
+52260022:10,5,0,0,0,0
+52260023:10,5,0,0,0,0
+52260024:10,10,0,0,0,0
+52260025:10,10,0,0,0,0
+52260027:10,10,0,0,0,0
+52260028:10,10,0,0,10,10
+52260029:10,10,0,0,0,0
+52260030:10,10,0,0,0,0
+52260031:10,10,0,0,10,0
+52260032:10,0,0,0,0,0
+52260033:10,10,0,0,10,0
+52260034:10,0,0,0,0,0
+52260035:10,10,0,0,0,0
+52260036:10,0,0,0,0,0
+52260037:10,0,0,0,0,0
+52260038:10,10,0,0,0,0
+52260039:10,10,0,0,10,0
+52260040:10,10,0,0,10,10
+52260041:10,0,0,0,0,0
+52260042:10,0,0,0,0,0
+52260043:10,0,0,0,0,0
+52260044:10,0,0,0,0,0
+52260045:10,10,0,0,10,0
+52260046:10,10,0,0,0,0
+52260050:10,10,0,0,0,0
+52260048:10,0,0,0,0,0
+52260047:10,10,0,0,10,0
+52260051:10,10,0,0,0,0`;
+function oldTransactions() {
+  const out = [];
+  PAID.split("\n").forEach(l => {
+    const [nim, vals] = l.split(":"); const nama = SEED.find(s => s.nim === nim).nama;
+    vals.split(",").forEach((v, i) => { const amount = Math.round(Number(v) * 1000);
+      if (amount > 0) out.push({ id: `imp-${nim}-${MONTH_KEYS[i]}`, type: "pemasukan", nim, nama, amount, month: MONTH_KEYS[i], note: "Impor rekap lama", imported: true }); });
+  });
+  return out;
+}
+
+// Pengeluaran dari tab "Buku Besar" di Google Sheet
+const LEDGER_OUT = [
+  { id: "bb-out-01", date: "2026-09-26", nama: "", note: "Beli 5 Stopkontak", amount: 325000 },
+  { id: "bb-out-02", date: "2026-11-02", note: "Jenguk Arum", amount: 40400 },
+  { id: "bb-out-03", date: "2026-11-04", note: "Spidol 3 Warna", amount: 47000 },
+  { id: "bb-out-04", date: "2026-11-24", note: "Bakar-Bakar", amount: 94000 },
+  { id: "bb-out-05", date: "2026-11-26", note: "Bantuan Sogit&Hashif", amount: 150000 },
+];
+
+// Transaksi "koreksi" disimpan sebagai pemasukan bertanda koreksi:true dan dihitung NEGATIF.
+const val = t => (t.koreksi ? -t.amount : t.amount);
+const $ = id => document.getElementById(id);
+const rp = n => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const BULAN = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const mLabel = m => m === "all" ? "Semua bulan" : `${BULAN[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+
+let students = [], txs = [], editors = [];
+let user = null, isAdmin = false, isEditor = false, unsubEditors = null;
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2200); }
+function state(s, t) { const el = $("saveState"); el.dataset.s = s; el.textContent = t; }
+
+// ---------- Auth ----------
+$("btnLogin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => toast("Gagal masuk: " + e.code));
+$("btnLogout").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async u => {
+  user = u; isAdmin = false; isEditor = false;
+  if (unsubEditors) { unsubEditors(); unsubEditors = null; }
+  if (u) {
+    const mail = u.email.toLowerCase();
+    isAdmin = mail === ADMIN_EMAIL.toLowerCase();
+    try { isEditor = isAdmin || (await getDoc(doc(db, "editors", mail))).exists(); } catch { isEditor = isAdmin; }
+    if (isAdmin) unsubEditors = onSnapshot(collection(db, "editors"), s => { editors = s.docs.map(d => d.id); renderEditors(); });
+  }
+  $("btnLogin").hidden = !!u; $("btnLogout").hidden = !u;
+  $("who").textContent = u ? `${u.email} · ${isAdmin ? "Admin" : isEditor ? "Editor" : "Pelihat"}` : "Mode pelihat";
+  $("formBox").hidden = !isEditor; $("adminBox").hidden = !isAdmin;
+  renderAll();
+});
+
+// ---------- Realtime data (auto-sync) ----------
+onSnapshot(collection(db, "students"), s => {
+  students = s.docs.map(d => d.data()).sort((a, b) => a.nim.localeCompare(b.nim));
+  renderAll();
+}, () => state("err", "Gagal memuat"));
+
+onSnapshot(collection(db, "transactions"), s => {
+  txs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => { const k = t => t.date || t.month + "-15"; return k(b).localeCompare(k(a)) || (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+  state(s.metadata.hasPendingWrites ? "saving" : "ok", s.metadata.hasPendingWrites ? "Menyimpan…" : "Tersimpan");
+  renderAll();
+}, () => state("err", "Gagal memuat"));
+
+// ---------- Write ----------
+async function guard(fn, okMsg) {
+  state("saving", "Menyimpan…");
+  try { await fn(); state("ok", "Tersimpan"); if (okMsg) toast(okMsg); }
+  catch (e) { state("err", "Gagal menyimpan"); toast(e.code === "permission-denied" ? "Anda tidak punya akses editor" : "Gagal: " + e.message); }
+}
+
+$("txForm").onsubmit = e => {
+  e.preventDefault();
+  const type = $("fType").value, nim = $("fStudent").value, amount = Number($("fAmount").value);
+  const st = students.find(s => s.nim === nim);
+  if (type === "pemasukan" && !st) return toast("Pilih nama mahasiswa untuk pemasukan");
+  guard(async () => {
+    await addDoc(collection(db, "transactions"), {
+      type, nim: st?.nim || "", nama: st?.nama || "", amount, month: $("fMonth").value,
+      note: $("fNote").value.trim(), by: user.email, createdAt: serverTimestamp(), createdAtMs: Date.now(), date: new Date().toLocaleDateString("en-CA")
+    });
+    $("fAmount").value = ""; $("fNote").value = "";
+  }, "Transaksi tersimpan");
+};
+
+window.delTx = id => confirm("Hapus transaksi ini?") && guard(() => deleteDoc(doc(db, "transactions", id)), "Transaksi dihapus");
+window.delEditor = m => confirm(`Cabut akses editor ${m}?`) && guard(() => deleteDoc(doc(db, "editors", m)), "Editor dihapus");
+
+$("edForm").onsubmit = e => { e.preventDefault(); const m = $("edMail").value.trim().toLowerCase();
+  guard(async () => { await setDoc(doc(db, "editors", m), { email: m, addedBy: user.email }); $("edMail").value = ""; }, "Editor ditambahkan"); };
+$("stForm").onsubmit = e => { e.preventDefault(); const nim = $("stNim").value.trim();
+  guard(async () => { await setDoc(doc(db, "students", nim), { nim, nama: $("stName").value.trim().toUpperCase() }); $("stNim").value = ""; $("stName").value = ""; }, "Mahasiswa ditambahkan"); };
+$("btnImport").onclick = () => confirm("Masukkan 88 transaksi dari rekap lama (Sep 2026 – Feb 2027)?") && guard(async () => {
+  if (!students.length) await seedStudents();
+  const b = writeBatch(db);
+  oldTransactions().forEach(({ id, ...t }) => b.set(doc(db, "transactions", id), { ...t, by: user.email, createdAt: serverTimestamp(), createdAtMs: Date.now() }));
+  await b.commit();
+}, "Rekap lama berhasil diimpor");
+$("btnImportOut").onclick = () => confirm("Samakan dengan Buku Besar? Menambah pengeluaran yang belum ada dan koreksi pemasukan −Rp30.000. Data yang sudah ada tidak dobel.") && guard(async () => {
+  const b = writeBatch(db);
+  LEDGER_OUT.forEach(({ id, date, note, amount }) => b.set(doc(db, "transactions", id), {
+    type: "pengeluaran", nim: "", nama: "", amount, month: date.slice(0, 7), date, note,
+    ledgerImported: true, by: user.email, createdAt: serverTimestamp(), createdAtMs: Date.now() }));
+  b.set(doc(db, "transactions", "bb-koreksi-01"), {
+    type: "pemasukan", koreksi: true, nim: "", nama: "", amount: 30000, month: "2027-02", date: "2026-12-18",
+    note: "Koreksi: total rekap per mahasiswa lebih besar Rp30.000 dari Buku Besar",
+    ledgerImported: true, by: user.email, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+  await b.commit();
+}, "Dashboard disamakan dengan Buku Besar");
+const seedStudents = async () => { const b = writeBatch(db); SEED.forEach(s => b.set(doc(db, "students", s.nim), s)); await b.commit(); };
+$("btnSeed").onclick = () => guard(async () => { const b = writeBatch(db); SEED.forEach(s => b.set(doc(db, "students", s.nim), s)); await b.commit(); }, "42 mahasiswa ditambahkan");
+
+// ---------- Render ----------
+function renderAll() { renderSummary(); renderForm(); renderMonths(); renderRekap(); renderHist(); $("btnSeed").hidden = !(isAdmin && students.length === 0); $("btnImport").hidden = !(isAdmin && !txs.some(t => t.imported)); $("btnImportOut").hidden = !(isAdmin && ![...LEDGER_OUT, { id: "bb-koreksi-01" }].every(o => txs.some(t => t.id === o.id))); }
+
+function renderSummary() {
+  const i = txs.filter(t => t.type === "pemasukan").reduce((a, t) => a + val(t), 0);
+  const o = txs.filter(t => t.type === "pengeluaran").reduce((a, t) => a + t.amount, 0);
+  $("sIn").textContent = rp(i); $("sOut").textContent = rp(o); $("sSaldo").textContent = rp(i - o);
+}
+
+function renderForm() {
+  const sel = $("fStudent"), cur = sel.value;
+  sel.innerHTML = `<option value="">Tanpa nama (pengeluaran umum)</option>` +
+    students.map(s => `<option value="${esc(s.nim)}">${esc(s.nama)} — ${esc(s.nim)}</option>`).join("");
+  sel.value = cur;
+  if (!$("fMonth").value) $("fMonth").value = new Date().toISOString().slice(0, 7);
+}
+
+const monthsOf = () => [...new Set(txs.map(t => t.month))].sort();
+
+function renderMonths() {
+  const ms = monthsOf().reverse();
+  if (!ms.length) { $("months").innerHTML = `<p class="hint">Belum ada transaksi.</p>`; return; }
+  const data = ms.map(m => ({ m, i: sum(m, "pemasukan"), o: sum(m, "pengeluaran") }));
+  const max = Math.max(...data.flatMap(d => [d.i, d.o]), 1);
+  $("months").innerHTML = data.map(d => `<div class="mrow"><strong>${mLabel(d.m)}</strong>
+    <div class="bars"><div class="bar in" style="width:${d.i / max * 100}%"></div><div class="bar out" style="width:${d.o / max * 100}%"></div></div>
+    <div class="n"><span class="in">+${rp(d.i)}</span><br><span class="out">−${rp(d.o)}</span></div></div>`).join("");
+}
+const sum = (m, type) => txs.filter(t => t.month === m && t.type === type).reduce((a, t) => a + val(t), 0);
+
+function renderRekap() {
+  const sel = $("rMonth"), cur = sel.value || "all";
+  sel.innerHTML = ["all", ...monthsOf().reverse()].map(m => `<option value="${m}">${mLabel(m)}</option>`).join("");
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : "all";
+  const m = sel.value, q = $("rSearch").value.toLowerCase();
+  const rows = students.filter(s => (s.nama + s.nim).toLowerCase().includes(q)).map(s => {
+    const own = txs.filter(t => t.type === "pemasukan" && t.nim === s.nim && (m === "all" || t.month === m));
+    return { ...s, total: own.reduce((a, t) => a + t.amount, 0), n: own.length };
+  });
+  $("rekap").innerHTML = `<tr><th>NIM</th><th>Nama</th><th class="n">Total</th><th>Status</th></tr>` +
+    rows.map(r => `<tr><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td><td class="n">${rp(r.total)}</td>
+    <td>${r.n ? `<span class="tag ok">${m === "all" ? r.n + "× bayar" : "Sudah bayar"}</span>` : `<span class="tag no">Belum bayar</span>`}</td></tr>`).join("");
+}
+$("rMonth").onchange = renderRekap; $("rSearch").oninput = renderRekap;
+
+function renderHist() {
+  $("hist").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th>Tipe</th><th>Nama</th><th>NIM</th><th class="n">Nominal</th><th>Keterangan</th>${isEditor ? "<th></th>" : ""}</tr>` +
+    txs.map(t => `<tr><td>${t.date ? new Date(t.date + "T00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td><td>${mLabel(t.month)}</td><td class="${t.koreksi || t.type !== "pemasukan" ? "out" : "in"}">${t.koreksi ? "koreksi" : t.type}</td>
+    <td>${esc(t.nama) || "—"}</td><td>${esc(t.nim)}</td><td class="n">${t.koreksi ? "−" : ""}${rp(t.amount)}</td><td>${esc(t.note)}</td>
+    ${isEditor ? `<td><button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : ""}</tr>`).join("");
+}
+
+function renderEditors() {
+  $("edList").innerHTML = editors.map(m => `<li>${esc(m)}<button class="btn danger" onclick="delEditor('${esc(m)}')">Cabut</button></li>`).join("") || `<li class="hint">Belum ada editor.</li>`;
+}
+
+$("btnCsv").onclick = () => {
+  const head = ["bulan", "tipe", "nama", "nim", "nominal", "keterangan"];
+  const csv = [head, ...txs.map(t => [t.month, t.type, t.nama, t.nim, val(t), t.note])]
+    .map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "kas-sains-data.csv"; a.click();
+};

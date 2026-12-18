@@ -1,0 +1,4 @@
+# JANGAN pernah upload kunci Firebase ke GitHub
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+*.pem

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kas Sains Data 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Kas Sains Data 2026</h1>
+    <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
+  </div>
+  <div class="auth">
+    <span id="saveState" class="pill" data-s="ok">Tersambung</span>
+    <span id="who" class="who"></span>
+    <button id="btnLogin" class="btn">Masuk dengan Google</button>
+    <button id="btnLogout" class="btn ghost" hidden>Keluar</button>
+  </div>
+</header>
+
+<div id="setup" class="card warn" hidden><strong>Firebase belum diatur.</strong> Buka <code>firebase-config.js</code> dan isi konfigurasinya. Ikuti PANDUAN.md.</div>
+<main>
+  <section class="sum">
+    <div class="balance"><span>Saldo kas</span><strong id="sSaldo">Rp0</strong></div>
+    <div><span>Total pemasukan</span><strong id="sIn" class="in">Rp0</strong></div>
+    <div><span>Total pengeluaran</span><strong id="sOut" class="out">Rp0</strong></div>
+  </section>
+
+  <section id="formBox" class="card" hidden>
+    <h2>Catat transaksi</h2>
+    <form id="txForm">
+      <label>Tipe
+        <select id="fType"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
+      </label>
+      <label class="wide">Nama / NIM
+        <select id="fStudent"></select>
+      </label>
+      <label>Nominal (Rp)
+        <input id="fAmount" type="number" min="500" step="500" placeholder="10000" required>
+      </label>
+      <label>Bulan
+        <input id="fMonth" type="month" required>
+      </label>
+      <label class="wide">Keterangan (opsional)
+        <input id="fNote" type="text" maxlength="120" placeholder="mis. beli spidol, iuran bulan ini">
+      </label>
+      <button class="btn primary" type="submit">Simpan transaksi</button>
+    </form>
+    <p class="hint">Pilih “Tanpa nama” untuk pengeluaran umum. Data langsung tersimpan saat tombol ditekan.</p>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Per bulan</h2></div>
+    <div id="months"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Rekap mahasiswa</h2>
+      <label class="inline">Bulan
+        <select id="rMonth"></select>
+      </label>
+      <input id="rSearch" type="search" placeholder="Cari nama / NIM">
+    </div>
+    <div class="scroll"><table id="rekap"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Riwayat transaksi</h2>
+      <button id="btnCsv" class="btn ghost">Unduh CSV</button>
+    </div>
+    <div class="scroll"><table id="hist"></table></div>
+  </section>
+
+  <section id="adminBox" class="card" hidden>
+    <h2>Kelola</h2>
+    <div class="cols">
+      <div>
+        <h3>Editor (Gmail)</h3>
+        <form id="edForm" class="line"><input id="edMail" type="email" placeholder="nama@gmail.com" required><button class="btn">Tambah</button></form>
+        <ul id="edList" class="list"></ul>
+      </div>
+      <div>
+        <h3>Mahasiswa</h3>
+        <form id="stForm" class="line"><input id="stNim" placeholder="NIM" required><input id="stName" placeholder="Nama" required><button class="btn">Tambah</button></form>
+        <button id="btnSeed" class="btn ghost" hidden>Isi 42 mahasiswa awal</button>
+        <button id="btnImportOut" class="btn primary" hidden>Samakan dengan Buku Besar</button>
+        <button id="btnImport" class="btn primary" hidden>Impor rekap lama (Sep–Feb)</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
