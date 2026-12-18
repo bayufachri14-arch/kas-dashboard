@@ -14,7 +14,8 @@ h1{font-size:1.7rem} h2{font-size:1.15rem} h3{font-size:1rem;margin-bottom:.5rem
 .sub{margin:.15rem 0 0;color:var(--mute);font-size:.85rem}
 .auth{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .who{font-size:.85rem;color:var(--mute)}
-main{max-width:1100px;margin:0 auto;padding:1.5rem clamp(1rem,4vw,2rem) 4rem;display:grid;gap:1.25rem}
+main{max-width:1100px;margin:0 auto;padding:1.5rem clamp(1rem,4vw,2rem) 4rem;display:grid;gap:1.25rem;min-width:0}
+main>*{min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1.1rem 1.25rem}
 .sum{display:grid;grid-template-columns:2fr 1fr 1fr;gap:1.25rem;align-items:end}
 .sum span{display:block;color:var(--mute);font-size:.82rem}
@@ -44,7 +45,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tag{font-size:.75rem;padding:.1rem .5rem;border-radius:4px}
 .tag.ok{background:color-mix(in srgb,var(--in) 18%,transparent);color:var(--in)}
 .tag.no{background:color-mix(in srgb,var(--out) 16%,transparent);color:var(--out)}
-.mrow{display:grid;grid-template-columns:90px 1fr 120px;gap:.8rem;align-items:center;padding:.35rem 0}
+.mrow{display:grid;grid-template-columns:90px 1fr 140px;gap:.8rem;align-items:center;padding:.35rem 0}
 .bars{display:grid;gap:3px}
 .bar{height:9px;border-radius:2px;min-width:2px}
 .bar.in{background:var(--in)} .bar.out{background:var(--out)}
