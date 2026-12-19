@@ -106,3 +106,36 @@ dialog form{display:block;text-align:right}
 .lg img{height:46px;width:auto;display:block}
 .lg.wide img{height:28px}
 @media (max-width:760px){.lg{height:50px;padding:0 9px}.lg img{height:38px}.lg.wide img{height:22px}}
+
+/* ---- v5: header rapi (laptop & HP) ---- */
+.top{display:block;padding:1rem 0;background:var(--card);border-bottom:1px solid var(--line)}
+.top .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem 1.5rem}
+.top .brand{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.2rem;min-width:0}
+.top .logos{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem;flex:0 0 auto;background:none;border:0;padding:0}
+.top .lg{display:flex;align-items:center;justify-content:center;height:56px;padding:0 10px;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.3);overflow:hidden}
+.top .lg img{height:40px;width:auto;max-width:110px;object-fit:contain;display:block}
+.top .lg.wide img{height:26px;max-width:110px}
+.top h1{font-size:1.5rem;line-height:1.2}
+.top .sub{margin:.2rem 0 0}
+.who{overflow-wrap:anywhere}
+
+@media (max-width:760px){
+  .top .lg{height:44px;padding:0 7px}
+  .top .lg img{height:30px;max-width:64px}
+  .top .lg.wide img{height:20px;max-width:64px}
+  .top h1{font-size:1.25rem}
+  .top .auth{width:100%}
+}
+
+/* ---- v6: perbaikan tumpang tindih & lebar HP ---- */
+.top .hbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem 1.5rem;height:auto;min-width:0}
+main.wrap>*,.card,.sum>*,.mrow>*,.bars{min-width:0}
+.bar{max-width:100%}
+.sum strong{overflow-wrap:anywhere}
+html,body{overflow-x:hidden}
+@media (max-width:760px){
+  .top .auth{width:100%}
+  .mrow{grid-template-columns:64px 1fr}
+  .sum strong{font-size:1.2rem}
+  th,td{padding:.45rem .5rem}
+}
