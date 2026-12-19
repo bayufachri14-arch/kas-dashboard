@@ -11,20 +11,29 @@
 </head>
 <body>
 <header class="top">
-  <div>
-    <h1>Kas Sains Data 2026</h1>
-    <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
-  </div>
-  <div class="auth">
-    <span id="saveState" class="pill" data-s="ok">Tersambung</span>
-    <span id="who" class="who"></span>
-    <button id="btnLogin" class="btn">Masuk dengan Google</button>
-    <button id="btnLogout" class="btn ghost" hidden>Keluar</button>
+  <div class="wrap bar">
+    <div class="brand">
+      <div class="logos">
+        <span class="lg wide"><img src="img/itsb.png" alt="ITSB"></span>
+        <span class="lg"><img src="img/byteclan.png" alt="ByteClan, Himpunan Mahasiswa Sains Data ITSB"></span>
+        <span class="lg"><img src="img/synora.png" alt="Synora, Data Science"></span>
+      </div>
+      <div>
+        <h1>Kas Sains Data 2026</h1>
+        <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
+      </div>
+    </div>
+    <div class="auth">
+      <span id="saveState" class="pill" data-s="ok">Tersambung</span>
+      <span id="who" class="who"></span>
+      <button id="btnLogin" class="btn">Masuk dengan Google</button>
+      <button id="btnLogout" class="btn ghost" hidden>Keluar</button>
+    </div>
   </div>
 </header>
 
 <div id="setup" class="card warn" hidden><strong>Firebase belum diatur.</strong> Buka <code>firebase-config.js</code> dan isi konfigurasinya. Ikuti PANDUAN.md.</div>
-<main>
+<main class="wrap">
   <section class="sum">
     <div class="balance"><span>Saldo kas</span><strong id="sSaldo">Rp0</strong></div>
     <div><span>Total pemasukan</span><strong id="sIn" class="in">Rp0</strong></div>
@@ -41,7 +50,7 @@
         <select id="fStudent"></select>
       </label>
       <label>Nominal (Rp)
-        <input id="fAmount" type="number" min="500" step="500" placeholder="10000" required>
+        <input id="fAmount" type="number" min="1" step="1" placeholder="10000" required>
       </label>
       <label>Bulan
         <input id="fMonth" type="month" required>
@@ -50,8 +59,12 @@
         <input id="fNote" type="text" maxlength="120" placeholder="mis. beli spidol, iuran bulan ini">
       </label>
       <button class="btn primary" type="submit">Simpan transaksi</button>
+      <label class="wide">Bukti pembayaran (opsional, gambar)
+        <input id="fFile" type="file" accept="image/*">
+      </label>
+      <img id="fPrev" class="prev" alt="Pratinjau bukti" hidden>
     </form>
-    <p class="hint">Pilih “Tanpa nama” untuk pengeluaran umum. Data langsung tersimpan saat tombol ditekan.</p>
+    <p class="hint">Pilih “Tanpa nama” untuk pengeluaran umum. Data langsung tersimpan saat tombol ditekan. Bukti hanya bisa dilihat oleh editor.</p>
   </section>
 
   <section class="card">
@@ -60,14 +73,10 @@
   </section>
 
   <section class="card">
-    <div class="row">
-      <h2>Rekap mahasiswa</h2>
-      <label class="inline">Bulan
-        <select id="rMonth"></select>
-      </label>
-      <input id="rSearch" type="search" placeholder="Cari nama / NIM">
-    </div>
-    <div class="scroll"><table id="rekap"></table></div>
+    <div class="row"><h2>Rekap mahasiswa</h2></div>
+    <input id="rSearch" type="search" placeholder="Cari nama atau NIM…" autocomplete="off" aria-label="Cari mahasiswa">
+    <div id="rResults" class="results"></div>
+    <div id="rDetail"></div>
   </section>
 
   <section class="card">
@@ -96,6 +105,11 @@
     </div>
   </section>
 </main>
+
+<dialog id="proofDlg">
+  <img id="proofImg" alt="Bukti pembayaran">
+  <form method="dialog"><button class="btn">Tutup</button></form>
+</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

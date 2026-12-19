@@ -14,8 +14,7 @@ h1{font-size:1.7rem} h2{font-size:1.15rem} h3{font-size:1rem;margin-bottom:.5rem
 .sub{margin:.15rem 0 0;color:var(--mute);font-size:.85rem}
 .auth{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
 .who{font-size:.85rem;color:var(--mute)}
-main{max-width:1100px;margin:0 auto;padding:1.5rem clamp(1rem,4vw,2rem) 4rem;display:grid;gap:1.25rem;min-width:0}
-main>*{min-width:0}
+main{max-width:1100px;margin:0 auto;padding:1.5rem clamp(1rem,4vw,2rem) 4rem;display:grid;gap:1.25rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1.1rem 1.25rem}
 .sum{display:grid;grid-template-columns:2fr 1fr 1fr;gap:1.25rem;align-items:end}
 .sum span{display:block;color:var(--mute);font-size:.82rem}
@@ -45,7 +44,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .tag{font-size:.75rem;padding:.1rem .5rem;border-radius:4px}
 .tag.ok{background:color-mix(in srgb,var(--in) 18%,transparent);color:var(--in)}
 .tag.no{background:color-mix(in srgb,var(--out) 16%,transparent);color:var(--out)}
-.mrow{display:grid;grid-template-columns:90px 1fr 140px;gap:.8rem;align-items:center;padding:.35rem 0}
+.mrow{display:grid;grid-template-columns:90px 1fr 120px;gap:.8rem;align-items:center;padding:.35rem 0}
 .bars{display:grid;gap:3px}
 .bar{height:9px;border-radius:2px;min-width:2px}
 .bar.in{background:var(--in)} .bar.out{background:var(--out)}
@@ -65,3 +64,45 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 
 .warn{max-width:1100px;margin:1rem auto 0;border-color:var(--out)}
 #btnImport{margin-top:.5rem}
+
+/* ---- v3: sejajar, logo, bukti, rekap ---- */
+.wrap{max-width:1100px;margin:0 auto;padding-left:clamp(1rem,4vw,2rem);padding-right:clamp(1rem,4vw,2rem)}
+.top{display:block;padding:1rem 0}
+.bar{display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:center;justify-content:space-between}
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.25rem}
+.logos{display:flex;align-items:center;gap:1.1rem;background:#f4f6f8;border:1px solid var(--line);border-radius:10px;padding:.5rem .9rem}
+.logos img{height:46px;width:auto;display:block}
+.logos img.wide{height:30px}
+main.wrap{padding-top:1.5rem;padding-bottom:4rem}
+.warn{max-width:1060px;margin:1rem auto 0}
+.prev{max-height:90px;max-width:100%;border-radius:6px;border:1px solid var(--line)}
+input[type=file]{padding:.4rem}
+.btn.sm{padding:.15rem .6rem;font-size:.8rem}
+#rSearch{width:100%}
+.results{display:grid;gap:.3rem;margin:.5rem 0}
+.res{display:flex;justify-content:space-between;gap:1rem;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:.5rem .7rem;cursor:pointer}
+.res span{color:var(--mute)}
+.res:hover,.res:focus-visible{border-color:var(--brand)}
+.sd-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;align-items:flex-start;margin:1rem 0 .6rem}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0 1rem}
+.chip{border:1px solid var(--line);border-radius:99px;padding:.15rem .7rem;font-size:.82rem}
+.plot{position:relative;display:flex;align-items:flex-end;gap:.6rem;height:180px;margin-top:1.8rem;border-bottom:1px solid var(--line)}
+.col{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.col .b{width:min(60%,44px);height:var(--h);min-height:2px;border-radius:4px 4px 0 0}
+.b.full{background:var(--in)}.b.part{background:#c98a1b}.b.none{background:var(--line)}
+.col .v{position:absolute;bottom:calc(var(--h) + 4px);font-size:.72rem;color:var(--mute)}
+.ref{position:absolute;left:0;right:0;border-top:1px dashed var(--mute);pointer-events:none}
+.ref i{position:absolute;right:0;top:-1.2rem;font-size:.7rem;color:var(--mute);font-style:normal}
+.xl{display:flex;gap:.6rem;margin:.35rem 0 1rem}.xl span{flex:1;text-align:center;font-size:.75rem;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:1rem;max-width:min(92vw,720px)}
+dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto .8rem;border-radius:6px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog form{display:block;text-align:right}
+@media (max-width:760px){.logos img{height:38px}.logos img.wide{height:24px}}
+
+/* ---- v4: lapisan putih di balik logo ---- */
+.logos{background:none;border:0;padding:0;gap:.6rem}
+.lg{display:flex;align-items:center;justify-content:center;height:60px;padding:0 12px;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.lg img{height:46px;width:auto;display:block}
+.lg.wide img{height:28px}
+@media (max-width:760px){.lg{height:50px;padding:0 9px}.lg img{height:38px}.lg.wide img{height:22px}}

@@ -168,24 +168,62 @@ onSnapshot(collection(db, "transactions"), s => {
 async function guard(fn, okMsg) {
   state("saving", "Menyimpan…");
   try { await fn(); state("ok", "Tersimpan"); if (okMsg) toast(okMsg); }
-  catch (e) { state("err", "Gagal menyimpan"); toast(e.code === "permission-denied" ? "Anda tidak punya akses editor" : "Gagal: " + e.message); }
+  catch (e) { state("err", "Gagal menyimpan"); toast(e.code === "permission-denied" ? "Ditolak Firebase: Anda bukan editor, atau Rules belum diperbarui" : "Gagal: " + e.message); }
 }
+
+// Bukti pembayaran: gambar dikecilkan lalu disimpan di koleksi "proofs" (bukan di dokumen transaksi, agar dashboard tetap ringan).
+let proofData = "";
+function compress(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      for (const [max, q] of [[1280, .72], [1000, .62], [800, .55], [640, .5]]) {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        const d = c.toDataURL("image/jpeg", q);
+        if (d.length < 600000) return ok(d);
+      }
+      no(new Error("Gambar terlalu besar"));
+    };
+    img.onerror = () => no(new Error("File bukan gambar"));
+    img.src = url;
+  });
+}
+$("fFile").onchange = async e => {
+  const f = e.target.files[0]; proofData = ""; $("fPrev").hidden = true;
+  if (!f) return;
+  try { proofData = await compress(f); $("fPrev").src = proofData; $("fPrev").hidden = false; }
+  catch (err) { toast(err.message); e.target.value = ""; }
+};
 
 $("txForm").onsubmit = e => {
   e.preventDefault();
-  const type = $("fType").value, nim = $("fStudent").value, amount = Number($("fAmount").value);
+  const type = $("fType").value, nim = $("fStudent").value, amount = Math.round(Number($("fAmount").value));
   const st = students.find(s => s.nim === nim);
+  if (!(amount >= 1)) return toast("Nominal minimal Rp 1");
   if (type === "pemasukan" && !st) return toast("Pilih nama mahasiswa untuk pemasukan");
   guard(async () => {
-    await addDoc(collection(db, "transactions"), {
-      type, nim: st?.nim || "", nama: st?.nama || "", amount, month: $("fMonth").value,
-      note: $("fNote").value.trim(), by: user.email, createdAt: serverTimestamp(), createdAtMs: Date.now(), date: new Date().toLocaleDateString("en-CA")
-    });
-    $("fAmount").value = ""; $("fNote").value = "";
+    const ref = doc(collection(db, "transactions")), b = writeBatch(db), now = Date.now();
+    b.set(ref, { type, nim: st?.nim || "", nama: st?.nama || "", amount, month: $("fMonth").value, note: $("fNote").value.trim(),
+      by: user.email, createdAt: serverTimestamp(), createdAtMs: now, date: new Date().toLocaleDateString("en-CA"), hasProof: !!proofData });
+    if (proofData) b.set(doc(db, "proofs", ref.id), { data: proofData, by: user.email, createdAtMs: now });
+    await b.commit();
+    $("fAmount").value = ""; $("fNote").value = ""; $("fFile").value = ""; $("fPrev").hidden = true; proofData = "";
   }, "Transaksi tersimpan");
 };
 
-window.delTx = id => confirm("Hapus transaksi ini?") && guard(() => deleteDoc(doc(db, "transactions", id)), "Transaksi dihapus");
+window.delTx = id => confirm("Hapus transaksi ini?") && guard(async () => {
+  const b = writeBatch(db); b.delete(doc(db, "transactions", id)); b.delete(doc(db, "proofs", id)); await b.commit();
+}, "Transaksi dihapus");
+window.showProof = async id => {
+  try {
+    const s = await getDoc(doc(db, "proofs", id));
+    if (!s.exists()) return toast("Bukti tidak ditemukan");
+    $("proofImg").src = s.data().data; $("proofDlg").showModal();
+  } catch { toast("Bukti hanya bisa dilihat oleh editor"); }
+};
 window.delEditor = m => confirm(`Cabut akses editor ${m}?`) && guard(() => deleteDoc(doc(db, "editors", m)), "Editor dihapus");
 
 $("edForm").onsubmit = e => { e.preventDefault(); const m = $("edMail").value.trim().toLowerCase();
@@ -242,25 +280,46 @@ function renderMonths() {
 }
 const sum = (m, type) => txs.filter(t => t.month === m && t.type === type).reduce((a, t) => a + val(t), 0);
 
+const IURAN = 10000;
+const fd = d => d ? new Date(d + "T00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const shortM = m => `${BULAN[+m.slice(5) - 1]} ${m.slice(2, 4)}`;
+const kfmt = v => (v ? (v >= 1000 ? String(v / 1000).replace(".", ",") + "rb" : String(v)) : "");
+let selNim = null;
+
 function renderRekap() {
-  const sel = $("rMonth"), cur = sel.value || "all";
-  sel.innerHTML = ["all", ...monthsOf().reverse()].map(m => `<option value="${m}">${mLabel(m)}</option>`).join("");
-  sel.value = [...sel.options].some(o => o.value === cur) ? cur : "all";
-  const m = sel.value, q = $("rSearch").value.toLowerCase();
-  const rows = students.filter(s => (s.nama + s.nim).toLowerCase().includes(q)).map(s => {
-    const own = txs.filter(t => t.type === "pemasukan" && t.nim === s.nim && (m === "all" || t.month === m));
-    return { ...s, total: own.reduce((a, t) => a + t.amount, 0), n: own.length };
-  });
-  $("rekap").innerHTML = `<tr><th>NIM</th><th>Nama</th><th class="n">Total</th><th>Status</th></tr>` +
-    rows.map(r => `<tr><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td><td class="n">${rp(r.total)}</td>
-    <td>${r.n ? `<span class="tag ok">${m === "all" ? r.n + "× bayar" : "Sudah bayar"}</span>` : `<span class="tag no">Belum bayar</span>`}</td></tr>`).join("");
+  const q = $("rSearch").value.trim().toLowerCase(), box = $("rResults"), det = $("rDetail");
+  const s = students.find(x => x.nim === selNim);
+  if (s) { box.innerHTML = ""; det.innerHTML = studentDetail(s); return; }
+  det.innerHTML = `<p class="hint">Ketik nama atau NIM, lalu pilih mahasiswa untuk melihat tabel pembayaran dan grafiknya.</p>`;
+  const hit = q ? students.filter(x => (x.nama + " " + x.nim).toLowerCase().includes(q)).slice(0, 8) : [];
+  box.innerHTML = hit.map(x => `<button type="button" class="res" onclick="pickStudent('${esc(x.nim)}')"><b>${esc(x.nama)}</b><span>${esc(x.nim)}</span></button>`).join("")
+    || (q ? `<p class="hint">Tidak ada yang cocok.</p>` : "");
 }
-$("rMonth").onchange = renderRekap; $("rSearch").oninput = renderRekap;
+window.pickStudent = nim => { selNim = nim; const s = students.find(x => x.nim === nim); $("rSearch").value = s ? s.nama : ""; renderRekap(); };
+$("rSearch").oninput = () => { selNim = null; renderRekap(); };
+$("rSearch").onkeydown = e => { if (e.key === "Enter") { const f = document.querySelector("#rResults .res"); if (f) f.click(); } };
+
+function studentDetail(s) {
+  const own = txs.filter(t => t.type === "pemasukan" && !t.koreksi && t.nim === s.nim);
+  const months = monthsOf(), per = months.map(m => own.filter(t => t.month === m).reduce((a, t) => a + t.amount, 0));
+  const total = per.reduce((a, b) => a + b, 0), paid = per.filter(v => v > 0).length, max = Math.max(IURAN, ...per);
+  const cols = per.map(v => `<div class="col" style="--h:${v / max * 100}%"><span class="v">${kfmt(v)}</span><div class="b ${v >= IURAN ? "full" : v ? "part" : "none"}"></div></div>`).join("");
+  return `<div class="sd-head"><div><h3>${esc(s.nama)}</h3><span class="hint">NIM ${esc(s.nim)}</span></div>
+    <button type="button" class="btn ghost sm" onclick="pickStudent(null)">Cari yang lain</button></div>
+    <div class="chips"><span class="chip">Total dibayar <b>${rp(total)}</b></span><span class="chip">Bulan terisi <b>${paid} dari ${months.length}</b></span></div>
+    <div class="plot"><div class="ref" style="bottom:${IURAN / max * 100}%"><i>Iuran ${rp(IURAN)}</i></div>${cols}</div>
+    <div class="xl">${months.map(m => `<span>${shortM(m)}</span>`).join("")}</div>
+    <div class="scroll"><table><tr><th>Tanggal</th><th>Bulan iuran</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th></tr>` +
+    (own.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td class="n">${rp(t.amount)}</td><td>${esc(t.note)}</td>
+      <td>${t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—"}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="hint">Belum ada pembayaran tercatat.</td></tr>`) + `</table></div>`;
+}
 
 function renderHist() {
-  $("hist").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th>Tipe</th><th>Nama</th><th>NIM</th><th class="n">Nominal</th><th>Keterangan</th>${isEditor ? "<th></th>" : ""}</tr>` +
-    txs.map(t => `<tr><td>${t.date ? new Date(t.date + "T00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td><td>${mLabel(t.month)}</td><td class="${t.koreksi || t.type !== "pemasukan" ? "out" : "in"}">${t.koreksi ? "koreksi" : t.type}</td>
+  $("hist").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th>Tipe</th><th>Nama</th><th>NIM</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th>${isEditor ? "<th></th>" : ""}</tr>` +
+    txs.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td class="${t.koreksi || t.type !== "pemasukan" ? "out" : "in"}">${t.koreksi ? "koreksi" : t.type}</td>
     <td>${esc(t.nama) || "—"}</td><td>${esc(t.nim)}</td><td class="n">${t.koreksi ? "−" : ""}${rp(t.amount)}</td><td>${esc(t.note)}</td>
+    <td>${t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—"}</td>
     ${isEditor ? `<td><button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : ""}</tr>`).join("");
 }
 
