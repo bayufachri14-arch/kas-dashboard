@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+import { getAuth, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, collection, doc, setDoc, getDoc, deleteDoc,
   addDoc, onSnapshot, serverTimestamp, writeBatch }
@@ -134,35 +134,39 @@ function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add(
 function state(s, t) { const el = $("saveState"); el.dataset.s = s; el.textContent = t; }
 
 // ---------- Auth ----------
-$("btnLogin").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => toast("Gagal masuk: " + e.code));
 $("btnLogout").onclick = () => signOut(auth);
 
+let dataStarted = false;
 onAuthStateChanged(auth, async u => {
-  user = u; isAdmin = false; isEditor = false;
   if (unsubEditors) { unsubEditors(); unsubEditors = null; }
-  if (u) {
-    const mail = u.email.toLowerCase();
-    isAdmin = mail === ADMIN_EMAIL.toLowerCase();
-    try { isEditor = isAdmin || (await getDoc(doc(db, "editors", mail))).exists(); } catch { isEditor = isAdmin; }
-    if (isAdmin) unsubEditors = onSnapshot(collection(db, "editors"), s => { editors = s.docs.map(d => d.id); renderEditors(); });
-  }
-  $("btnLogin").hidden = !!u; $("btnLogout").hidden = !u;
-  $("who").textContent = u ? `${u.email} · ${isAdmin ? "Admin" : isEditor ? "Editor" : "Pelihat"}` : "Mode pelihat";
+  if (!u) { location.replace("index.html"); return; } // wajib login: kembali ke halaman pembuka
+  user = u; isAdmin = false; isEditor = false;
+  const mail = u.email.toLowerCase();
+  isAdmin = mail === ADMIN_EMAIL.toLowerCase();
+  try { isEditor = isAdmin || (await getDoc(doc(db, "editors", mail))).exists(); } catch { isEditor = isAdmin; }
+  if (isAdmin) unsubEditors = onSnapshot(collection(db, "editors"), s => { editors = s.docs.map(d => d.id); renderEditors(); });
+  $("btnLogout").hidden = false;
+  $("who").textContent = `${u.email} · ${isAdmin ? "Admin" : isEditor ? "Editor" : "Pelihat"}`;
   $("formBox").hidden = !isEditor; $("adminBox").hidden = !isAdmin;
+  document.body.classList.remove("checking");
+  startData();
   renderAll();
 });
 
-// ---------- Realtime data (auto-sync) ----------
-onSnapshot(collection(db, "students"), s => {
-  students = s.docs.map(d => d.data()).sort((a, b) => a.nim.localeCompare(b.nim));
-  renderAll();
-}, () => state("err", "Gagal memuat"));
+// ---------- Realtime data (auto-sync), dimulai setelah login ----------
+function startData() {
+  if (dataStarted) return; dataStarted = true;
+  onSnapshot(collection(db, "students"), s => {
+    students = s.docs.map(d => d.data()).sort((a, b) => a.nim.localeCompare(b.nim));
+    renderAll();
+  }, () => state("err", "Gagal memuat"));
 
-onSnapshot(collection(db, "transactions"), s => {
-  txs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => { const k = t => t.date || t.month + "-15"; return k(b).localeCompare(k(a)) || (b.createdAtMs || 0) - (a.createdAtMs || 0); });
-  state(s.metadata.hasPendingWrites ? "saving" : "ok", s.metadata.hasPendingWrites ? "Menyimpan…" : "Tersimpan");
-  renderAll();
-}, () => state("err", "Gagal memuat"));
+  onSnapshot(collection(db, "transactions"), s => {
+    txs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => { const k = t => t.date || t.month + "-15"; return k(b).localeCompare(k(a)) || (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+    state(s.metadata.hasPendingWrites ? "saving" : "ok", s.metadata.hasPendingWrites ? "Menyimpan…" : "Tersimpan");
+    renderAll();
+  }, () => state("err", "Gagal memuat"));
+}
 
 // ---------- Write ----------
 async function guard(fn, okMsg) {
@@ -226,7 +230,7 @@ window.showProof = async id => {
 };
 // ---------- Ubah transaksi ----------
 let editId = null, editProof; // editProof: undefined = bukti tidak diubah, string = bukti baru, null = bukti dihapus
-const studentOptions = (old) => `<option value="">Tanpa nama (pengeluaran umum)</option>` +
+const studentOptions = old => `<option value="">Tanpa nama (pengeluaran umum)</option>` +
   (old && old.nim && !students.some(s => s.nim === old.nim) ? `<option value="${esc(old.nim)}">${esc(old.nama)} — ${esc(old.nim)}</option>` : "") +
   students.map(s => `<option value="${esc(s.nim)}">${esc(s.nama)} — ${esc(s.nim)}</option>`).join("");
 
@@ -245,7 +249,6 @@ window.editTx = async id => {
     } catch { toast("Bukti lama tidak bisa dimuat"); }
   }
 };
-
 $("eFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try { editProof = await compress(f); $("ePrev").src = editProof; $("ePrev").hidden = false; $("eDelProof").hidden = false; }
@@ -253,7 +256,6 @@ $("eFile").onchange = async e => {
 };
 $("eDelProof").onclick = () => { editProof = null; $("eFile").value = ""; $("ePrev").hidden = true; $("eDelProof").hidden = true; };
 $("eCancel").onclick = () => $("editDlg").close();
-
 $("editForm").onsubmit = e => {
   e.preventDefault();
   const old = txs.find(x => x.id === editId); if (!old) return;
@@ -274,6 +276,7 @@ $("editForm").onsubmit = e => {
     $("editDlg").close();
   }, "Perubahan tersimpan");
 };
+
 window.delEditor = m => confirm(`Cabut akses editor ${m}?`) && guard(() => deleteDoc(doc(db, "editors", m)), "Editor dihapus");
 
 $("edForm").onsubmit = e => { e.preventDefault(); const m = $("edMail").value.trim().toLowerCase();

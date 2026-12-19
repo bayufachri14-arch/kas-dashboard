@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Kas Sains Data 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="checking">
+<header class="top">
+  <div class="wrap hbar">
+    <div class="brand">
+      <div class="logos">
+        <span class="lg wide"><img src="img/itsb.png" alt="ITSB"></span>
+        <span class="lg"><img src="img/byteclan.png" alt="ByteClan, Himpunan Mahasiswa Sains Data ITSB"></span>
+        <span class="lg"><img src="img/synora.png" alt="Synora, Data Science"></span>
+      </div>
+      <div class="titlebox">
+        <div class="mascot-wrap">
+          <img class="mascot" src="img/robot.png" alt="Maskot Sains Data">
+          <span class="sp a">✦</span><span class="sp b">✦</span><span class="sp c">✦</span>
+        </div>
+        <div>
+          <h1 class="shine">Kas Sains Data 2026</h1>
+          <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
+        </div>
+      </div>
+    </div>
+    <div class="auth">
+      <span id="saveState" class="pill" data-s="ok">Tersambung</span>
+      <span id="who" class="who"></span>
+      <button id="btnLogout" class="btn ghost" hidden>Keluar</button>
+    </div>
+  </div>
+</header>
+
+<div id="setup" class="card warn" hidden><strong>Firebase belum diatur.</strong> Buka <code>firebase-config.js</code> dan isi konfigurasinya. Ikuti PANDUAN.md.</div>
+<main class="wrap">
+  <section class="sum">
+    <div class="balance"><span>Saldo kas</span><strong id="sSaldo">Rp0</strong></div>
+    <div><span>Total pemasukan</span><strong id="sIn" class="in">Rp0</strong></div>
+    <div><span>Total pengeluaran</span><strong id="sOut" class="out">Rp0</strong></div>
+  </section>
+
+  <section id="formBox" class="card" hidden>
+    <h2>Catat transaksi</h2>
+    <form id="txForm">
+      <label>Tipe
+        <select id="fType"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
+      </label>
+      <label class="wide">Nama / NIM
+        <select id="fStudent"></select>
+      </label>
+      <label>Nominal (Rp)
+        <input id="fAmount" type="number" min="1" step="1" placeholder="10000" required>
+      </label>
+      <label>Bulan
+        <input id="fMonth" type="month" required>
+      </label>
+      <label class="wide">Keterangan (opsional)
+        <input id="fNote" type="text" maxlength="120" placeholder="mis. beli spidol, iuran bulan ini">
+      </label>
+      <button class="btn primary" type="submit">Simpan transaksi</button>
+      <label class="wide">Bukti pembayaran (opsional, gambar)
+        <input id="fFile" type="file" accept="image/*">
+      </label>
+      <img id="fPrev" class="prev" alt="Pratinjau bukti" hidden>
+    </form>
+    <p class="hint">Pilih “Tanpa nama” untuk pengeluaran umum. Data langsung tersimpan saat tombol ditekan. Bukti hanya bisa dilihat oleh editor.</p>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Per bulan</h2></div>
+    <div id="months"></div>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2>Rekap mahasiswa</h2></div>
+    <input id="rSearch" type="search" placeholder="Cari nama atau NIM…" autocomplete="off" aria-label="Cari mahasiswa">
+    <div id="rResults" class="results"></div>
+    <div id="rDetail"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Riwayat transaksi</h2>
+      <button id="btnCsv" class="btn ghost">Unduh CSV</button>
+    </div>
+    <div class="scroll"><table id="hist"></table></div>
+  </section>
+
+  <section id="adminBox" class="card" hidden>
+    <h2>Kelola</h2>
+    <div class="cols">
+      <div>
+        <h3>Editor (Gmail)</h3>
+        <form id="edForm" class="line"><input id="edMail" type="email" placeholder="nama@gmail.com" required><button class="btn">Tambah</button></form>
+        <ul id="edList" class="list"></ul>
+      </div>
+      <div>
+        <h3>Mahasiswa</h3>
+        <form id="stForm" class="line"><input id="stNim" placeholder="NIM" required><input id="stName" placeholder="Nama" required><button class="btn">Tambah</button></form>
+        <button id="btnSeed" class="btn ghost" hidden>Isi 42 mahasiswa awal</button>
+        <button id="btnImportOut" class="btn primary" hidden>Samakan dengan Buku Besar</button>
+        <button id="btnImport" class="btn primary" hidden>Impor rekap lama (Sep–Feb)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="proofDlg">
+  <img id="proofImg" alt="Bukti pembayaran">
+  <form method="dialog"><button class="btn">Tutup</button></form>
+</dialog>
+<dialog id="editDlg">
+  <h2>Ubah transaksi</h2>
+  <form id="editForm">
+    <label>Tipe<select id="eType"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select></label>
+    <label>Tanggal<input id="eDate" type="date"></label>
+    <label class="wide">Nama / NIM<select id="eStudent"></select></label>
+    <label>Nominal (Rp)<input id="eAmount" type="number" min="1" step="1" required></label>
+    <label>Bulan iuran<input id="eMonth" type="month" required></label>
+    <label class="wide">Keterangan<input id="eNote" type="text" maxlength="120"></label>
+    <label class="wide">Ganti bukti pembayaran (gambar)<input id="eFile" type="file" accept="image/*"></label>
+    <div class="wide proofrow">
+      <img id="ePrev" class="prev" alt="Bukti pembayaran" hidden>
+      <button type="button" id="eDelProof" class="btn danger" hidden>Hapus bukti</button>
+    </div>
+    <div class="wide actions">
+      <button type="button" id="eCancel" class="btn ghost">Batal</button>
+      <button type="submit" class="btn primary">Simpan perubahan</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
