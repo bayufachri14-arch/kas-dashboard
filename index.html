@@ -9,7 +9,31 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="locked">
+<section id="gate" aria-label="Halaman pembuka">
+  <div class="gcard">
+    <div class="mascot-wrap">
+      <img class="mascot" src="img/robot.png" alt="Maskot Sains Data">
+      <span class="sp a">✦</span><span class="sp b">✦</span><span class="sp c">✦</span>
+    </div>
+    <p class="gkicker">Selamat Datang</p>
+    <h2 class="gtitle shine">Kas Sains Data 2026</h2>
+    <blockquote class="gquote">“Membayar Kas Tidak Akan Membuatmu Miskin”</blockquote>
+    <p class="gtext">Kami akan terus memburu kalian sampai setiap Rupiah kembali ketempatnya dan Kami tak akan berhenti mengejar sebelum seluruh tanggungan terselesaikan</p>
+
+    <div id="gStep1">
+      <p class="ghint">Silakan masuk dengan akun Gmail terlebih dahulu. Sistem akan memeriksa apakah Anda editor atau pelihat.</p>
+      <button id="gLogin" class="btn primary big" type="button">Masuk dengan Google</button>
+      <button id="gGuest" class="linkbtn" type="button">Lihat saja tanpa masuk</button>
+    </div>
+
+    <div id="gStep2" hidden>
+      <p id="gHello" class="ghello"></p>
+      <p id="gRole" class="ghint"></p>
+    </div>
+  </div>
+</section>
+
 <header class="top">
   <div class="wrap hbar">
     <div class="brand">
@@ -18,9 +42,15 @@
         <span class="lg"><img src="img/byteclan.png" alt="ByteClan, Himpunan Mahasiswa Sains Data ITSB"></span>
         <span class="lg"><img src="img/synora.png" alt="Synora, Data Science"></span>
       </div>
-      <div>
-        <h1>Kas Sains Data 2026</h1>
-        <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
+      <div class="titlebox">
+        <div class="mascot-wrap">
+          <img class="mascot" src="img/robot.png" alt="Maskot Sains Data">
+          <span class="sp a">✦</span><span class="sp b">✦</span><span class="sp c">✦</span>
+        </div>
+        <div>
+          <h1 class="shine">Kas Sains Data 2026</h1>
+          <p class="sub">Buku kas angkatan · data tersimpan otomatis</p>
+        </div>
       </div>
     </div>
     <div class="auth">
@@ -110,6 +140,7 @@
   <img id="proofImg" alt="Bukti pembayaran">
   <form method="dialog"><button class="btn">Tutup</button></form>
 </dialog>
+
 <dialog id="editDlg">
   <h2>Ubah transaksi</h2>
   <form id="editForm">
@@ -144,6 +175,7 @@
     </div>
   </form>
 </dialog>
+
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>
