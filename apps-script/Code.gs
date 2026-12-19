@@ -1,14 +1,14 @@
 /**
  * Kas Sains Data — penghubung Google Sheet <-> Dashboard (Firestore)
  *
- * Dashboard -> Sheet : tab "Data Ringkasan", "Data Transaksi", "Data Rekap", "Data Mahasiswa"
+ * Dashboard -> Sheet : tab "Data Ringkasan", "Data Pemasukan", "Data Pengeluaran", "Data Rekap", "Data Mahasiswa"
  *                      diperbarui otomatis (tab ini hanya dibaca, jangan diedit).
  * Sheet -> Dashboard : isi baris baru di tab "Input Dashboard"; otomatis terkirim ke dashboard.
  * Tab lama Anda (Pemasukan, Buku Besar) TIDAK disentuh.
  */
 const PROJECT_ID = 'uang-kas-sains-data-2026';
 const EVERY_MINUTES = 1; // boleh 1, 5, 10, 15, atau 30
-const SH = { input: 'Input Dashboard', trx: 'Data Transaksi', rekap: 'Data Rekap', ring: 'Data Ringkasan', mhs: 'Data Mahasiswa' };
+const SH = { input: 'Input Dashboard', masuk: 'Data Pemasukan', keluar: 'Data Pengeluaran', rekap: 'Data Rekap', ring: 'Data Ringkasan', mhs: 'Data Mahasiswa' };
 const BASE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents';
 const RP = '"Rp"#,##0';
 
@@ -59,7 +59,7 @@ function sync_(force) {
     push_(); // Sheet -> Dashboard
     const sig = signature_(); // cek perubahan murah (agar kuota baca Firestore hemat)
     const p = PropertiesService.getScriptProperties();
-    if (force || sig !== p.getProperty('SIG') || !SpreadsheetApp.getActive().getSheetByName(SH.trx)) {
+    if (force || sig !== p.getProperty('SIG') || !SpreadsheetApp.getActive().getSheetByName(SH.masuk)) {
       pull_(); // Dashboard -> Sheet
       p.setProperty('SIG', sig);
     }
@@ -116,17 +116,24 @@ function listAll_(coll) {
   return out;
 }
 
-// Tanda perubahan: jumlah dokumen + total nominal + total createdAtMs (murah, ~1 pembacaan per koleksi).
+// Tanda perubahan: jumlah dokumen + total createdAtMs (murah, ~1 pembacaan per koleksi).
+// Hanya SATU kolom yang dijumlahkan, karena menjumlahkan dua kolom sekaligus butuh index khusus di Firestore.
 function signature_() {
-  return ['transactions', 'students'].map(c => {
-    const r = api_('post', ':runAggregationQuery', { structuredAggregationQuery: {
-      structuredQuery: { from: [{ collectionId: c }] },
-      aggregations: [{ alias: 'n', count: {} },
-        { alias: 'a', sum: { field: { fieldPath: 'amount' } } },
-        { alias: 'm', sum: { field: { fieldPath: 'createdAtMs' } } }] } });
-    const f = (r[0] && r[0].result && r[0].result.aggregateFields) || {};
-    return ['n', 'a', 'm'].map(k => { const v = f[k] || {}; return v.integerValue || v.doubleValue || 0; }).join('/');
-  }).join('|');
+  try {
+    const q = (c, aggs) => api_('post', ':runAggregationQuery', { structuredAggregationQuery: {
+      structuredQuery: { from: [{ collectionId: c }] }, aggregations: aggs } });
+    const read = (r, keys) => {
+      const f = (r[0] && r[0].result && r[0].result.aggregateFields) || {};
+      return keys.map(k => { const v = f[k] || {}; return v.integerValue || v.doubleValue || 0; }).join('/');
+    };
+    const t = q('transactions', [{ alias: 'n', count: {} }, { alias: 'm', sum: { field: { fieldPath: 'createdAtMs' } } }]);
+    const s = q('students', [{ alias: 'n', count: {} }]);
+    return read(t, ['n', 'm']) + '|' + read(s, ['n']);
+  } catch (e) {
+    // Cadangan: kalau Firestore menolak pengecekan ini, sinkron penuh tiap 10 menit (hemat kuota).
+    if (!/index/i.test(String(e.message))) throw e;
+    return 'fb-' + Math.floor(Date.now() / 600000);
+  }
 }
 
 /* ---------------- Dashboard -> Sheet ---------------- */
@@ -147,8 +154,11 @@ function buildTables_(students, txs, stamp) {
     ring.push([m, i, o, i - o]);
   });
 
-  const trx = [['Tanggal', 'Bulan', 'Tipe', 'NIM', 'Nama', 'Nominal', 'Keterangan', 'Dicatat oleh', 'ID']].concat(
-    sorted.map(t => [t.date || '', t.month || '', t.koreksi ? 'koreksi' : t.type, t.nim || '', t.nama || '', val_(t), t.note || '', t.by || '', t.id]));
+  const bukti = t => (t.hasProof ? 'Ada' : '');
+  const masuk = [['Tanggal', 'Bulan iuran', 'NIM', 'Nama', 'Nominal', 'Keterangan', 'Dicatat oleh', 'Bukti', 'ID']].concat(
+    sorted.filter(t => t.type === 'pemasukan').map(t => [t.date || '', t.month || '', t.nim || '', t.koreksi ? '(koreksi)' : (t.nama || ''), val_(t), t.note || '', t.by || '', bukti(t), t.id]));
+  const keluar = [['Tanggal', 'Bulan', 'Keterangan', 'Nominal', 'Dicatat oleh', 'Bukti', 'ID']].concat(
+    sorted.filter(t => t.type === 'pengeluaran').map(t => [t.date || '', t.month || '', t.note || '', t.amount, t.by || '', bukti(t), t.id]));
 
   const rek = [['NIM', 'Nama'].concat(months, ['Total'])];
   students.forEach(s => {
@@ -159,14 +169,27 @@ function buildTables_(students, txs, stamp) {
   rek.push(['', 'Koreksi'].concat(kor, [add(kor)]));
   rek.push(['', 'TOTAL PEMASUKAN'].concat(months.map(m => sumBy(t => t.type === 'pemasukan' && t.month === m)), [inn]));
   rek.push(['', 'PENGELUARAN'].concat(months.map(m => sumBy(t => t.type === 'pengeluaran' && t.month === m)), [out]));
-  return { ringkasan: ring, transaksi: trx, rekap: rek };
+  return { ringkasan: ring, pemasukan: masuk, pengeluaran: keluar, rekap: rek };
 }
 
+// Menulis tab. Kalau Google Sheets memasang dropdown/validasi otomatis yang menolak data baru,
+// bersihkan dulu; jika masih ditolak, buat ulang tab-nya.
 function put_(name, rows, o) {
+  try { return write_(name, rows, o); }
+  catch (e) {
+    if (!/valid/i.test(String(e.message))) throw e;
+    const ss = SpreadsheetApp.getActive(), old = ss.getSheetByName(name);
+    if (old && ss.getSheets().length > 1) ss.deleteSheet(old);
+    return write_(name, rows, o);
+  }
+}
+
+function write_(name, rows, o) {
   o = o || {};
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(name) || ss.insertSheet(name);
   sh.clear();
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
   const w = Math.max.apply(null, rows.map(r => r.length)), n = rows.length;
   const data = rows.map(r => r.concat(new Array(w - r.length).fill('')));
   if (sh.getMaxRows() < n) sh.insertRowsAfter(sh.getMaxRows(), n - sh.getMaxRows());
@@ -191,7 +214,10 @@ function pull_() {
   const w = T.rekap[0].length, mcols = [];
   for (let c = 3; c <= w; c++) mcols.push(c);
   put_(SH.ring, T.ringkasan, { text: [1], money: [2, 3, 4], bold: [7] });
-  put_(SH.trx, T.transaksi, { text: [1, 2, 4], money: [6], freeze: true });
+  put_(SH.masuk, T.pemasukan, { text: [1, 2, 3], money: [5], freeze: true });
+  put_(SH.keluar, T.pengeluaran, { text: [1, 2], money: [4], freeze: true });
+  const lama = ss.getSheetByName('Data Transaksi'); // tab lama (sebelum dipisah) tidak dipakai lagi
+  if (lama && ss.getSheets().length > 1) ss.deleteSheet(lama);
   put_(SH.rekap, T.rekap, { text: [1], money: mcols, bold: [T.rekap.length - 2, T.rekap.length - 1, T.rekap.length], freeze: true });
   put_(SH.mhs, [['Mahasiswa']].concat(students.map(s => [s.nim + ' — ' + s.nama])), { text: [1], freeze: true });
 }

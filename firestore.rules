@@ -4,8 +4,7 @@ service cloud.firestore {
 
     function mail() { return request.auth.token.email.lower(); }
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
-    // GANTI emailanda@gmail.com dengan Gmail admin (huruf kecil semua)
-    function isAdmin() { return signedIn() && mail() == 'emailanda@gmail.com'; }
+    function isAdmin() { return signedIn() && mail() == 'bayufachri14@gmail.com'; }
     function isEditor() {
       return isAdmin() || (signedIn() && exists(/databases/$(db)/documents/editors/$(mail())));
     }
@@ -21,6 +20,16 @@ service cloud.firestore {
         && request.resource.data.type in ['pemasukan', 'pengeluaran']
         && request.resource.data.amount is number
         && request.resource.data.amount > 0;
+      allow delete: if isEditor();
+    }
+
+    // Bukti pembayaran (gambar): hanya editor yang boleh melihat dan menyimpan.
+    // Ganti "allow get: if isEditor();" menjadi "allow get: if true;" kalau bukti boleh dilihat semua orang.
+    match /proofs/{id} {
+      allow get: if isEditor();
+      allow create, update: if isEditor()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 900000;
       allow delete: if isEditor();
     }
 
