@@ -110,6 +110,40 @@
   <img id="proofImg" alt="Bukti pembayaran">
   <form method="dialog"><button class="btn">Tutup</button></form>
 </dialog>
+<dialog id="editDlg">
+  <h2>Ubah transaksi</h2>
+  <form id="editForm">
+    <label>Tipe
+      <select id="eType"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
+    </label>
+    <label>Tanggal
+      <input id="eDate" type="date">
+    </label>
+    <label class="wide">Nama / NIM
+      <select id="eStudent"></select>
+    </label>
+    <label>Nominal (Rp)
+      <input id="eAmount" type="number" min="1" step="1" required>
+    </label>
+    <label>Bulan iuran
+      <input id="eMonth" type="month" required>
+    </label>
+    <label class="wide">Keterangan
+      <input id="eNote" type="text" maxlength="120">
+    </label>
+    <label class="wide">Ganti bukti pembayaran (gambar)
+      <input id="eFile" type="file" accept="image/*">
+    </label>
+    <div class="wide proofrow">
+      <img id="ePrev" class="prev" alt="Bukti pembayaran" hidden>
+      <button type="button" id="eDelProof" class="btn danger" hidden>Hapus bukti</button>
+    </div>
+    <div class="wide actions">
+      <button type="button" id="eCancel" class="btn ghost">Batal</button>
+      <button type="submit" class="btn primary">Simpan perubahan</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

@@ -139,3 +139,13 @@ html,body{overflow-x:hidden}
   .sum strong{font-size:1.2rem}
   th,td{padding:.45rem .5rem}
 }
+
+/* ---- v7: jendela ubah transaksi ---- */
+#editDlg{width:min(94vw,560px)}
+#editDlg h2{margin-bottom:.8rem}
+#editForm{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;text-align:left}
+#editForm .wide{grid-column:1/-1}
+#editDlg .prev{max-height:140px;margin:0}
+.proofrow{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.actions{display:flex;justify-content:flex-end;gap:.6rem}
+@media (max-width:480px){#editForm{grid-template-columns:1fr}}

@@ -224,6 +224,56 @@ window.showProof = async id => {
     $("proofImg").src = s.data().data; $("proofDlg").showModal();
   } catch { toast("Bukti hanya bisa dilihat oleh editor"); }
 };
+// ---------- Ubah transaksi ----------
+let editId = null, editProof; // editProof: undefined = bukti tidak diubah, string = bukti baru, null = bukti dihapus
+const studentOptions = (old) => `<option value="">Tanpa nama (pengeluaran umum)</option>` +
+  (old && old.nim && !students.some(s => s.nim === old.nim) ? `<option value="${esc(old.nim)}">${esc(old.nama)} — ${esc(old.nim)}</option>` : "") +
+  students.map(s => `<option value="${esc(s.nim)}">${esc(s.nama)} — ${esc(s.nim)}</option>`).join("");
+
+window.editTx = async id => {
+  const t = txs.find(x => x.id === id); if (!t) return;
+  editId = id; editProof = undefined;
+  $("eType").value = t.type;
+  $("eStudent").innerHTML = studentOptions(t); $("eStudent").value = t.nim || "";
+  $("eAmount").value = t.amount; $("eDate").value = t.date || ""; $("eMonth").value = t.month; $("eNote").value = t.note || "";
+  $("eFile").value = ""; $("ePrev").hidden = true; $("eDelProof").hidden = true;
+  $("editDlg").showModal();
+  if (t.hasProof) {
+    try {
+      const s = await getDoc(doc(db, "proofs", id));
+      if (s.exists() && editId === id && editProof === undefined) { $("ePrev").src = s.data().data; $("ePrev").hidden = false; $("eDelProof").hidden = false; }
+    } catch { toast("Bukti lama tidak bisa dimuat"); }
+  }
+};
+
+$("eFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { editProof = await compress(f); $("ePrev").src = editProof; $("ePrev").hidden = false; $("eDelProof").hidden = false; }
+  catch (err) { toast(err.message); e.target.value = ""; }
+};
+$("eDelProof").onclick = () => { editProof = null; $("eFile").value = ""; $("ePrev").hidden = true; $("eDelProof").hidden = true; };
+$("eCancel").onclick = () => $("editDlg").close();
+
+$("editForm").onsubmit = e => {
+  e.preventDefault();
+  const old = txs.find(x => x.id === editId); if (!old) return;
+  const id = editId, type = $("eType").value, nim = $("eStudent").value, amount = Math.round(Number($("eAmount").value));
+  const st = students.find(s => s.nim === nim);
+  const nama = st ? st.nama : (nim && nim === old.nim ? old.nama : "");
+  if (!(amount >= 1)) return toast("Nominal minimal Rp 1");
+  if (old.koreksi && type !== "pemasukan") return toast("Koreksi harus tetap bertipe pemasukan");
+  if (type === "pemasukan" && !old.koreksi && !nim) return toast("Pilih nama mahasiswa untuk pemasukan");
+  const hasProof = editProof === undefined ? !!old.hasProof : editProof !== null;
+  guard(async () => {
+    const b = writeBatch(db), now = Date.now();
+    b.update(doc(db, "transactions", id), { type, nim, nama, amount, month: $("eMonth").value, date: $("eDate").value,
+      note: $("eNote").value.trim(), hasProof, editedBy: user.email, editedAtMs: now });
+    if (typeof editProof === "string") b.set(doc(db, "proofs", id), { data: editProof, by: user.email, createdAtMs: now });
+    else if (editProof === null) b.delete(doc(db, "proofs", id));
+    await b.commit();
+    $("editDlg").close();
+  }, "Perubahan tersimpan");
+};
 window.delEditor = m => confirm(`Cabut akses editor ${m}?`) && guard(() => deleteDoc(doc(db, "editors", m)), "Editor dihapus");
 
 $("edForm").onsubmit = e => { e.preventDefault(); const m = $("edMail").value.trim().toLowerCase();
@@ -320,7 +370,7 @@ function renderHist() {
     txs.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td class="${t.koreksi || t.type !== "pemasukan" ? "out" : "in"}">${t.koreksi ? "koreksi" : t.type}</td>
     <td>${esc(t.nama) || "—"}</td><td>${esc(t.nim)}</td><td class="n">${t.koreksi ? "−" : ""}${rp(t.amount)}</td><td>${esc(t.note)}</td>
     <td>${t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—"}</td>
-    ${isEditor ? `<td><button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : ""}</tr>`).join("");
+    ${isEditor ? `<td style="white-space:nowrap"><button class="btn ghost sm" onclick="editTx('${t.id}')">Ubah</button> <button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : ""}</tr>`).join("");
 }
 
 function renderEditors() {
