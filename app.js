@@ -128,6 +128,7 @@ const BULAN = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov"
 const mLabel = m => m === "all" ? "Semua bulan" : `${BULAN[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
 
 let students = [], txs = [], editors = [];
+let txLoaded = false, loadErr = "";
 let user = null, isAdmin = false, isEditor = false, unsubEditors = null;
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 2200); }
@@ -159,13 +160,14 @@ function startData() {
   onSnapshot(collection(db, "students"), s => {
     students = s.docs.map(d => d.data()).sort((a, b) => a.nim.localeCompare(b.nim));
     renderAll();
-  }, () => state("err", "Gagal memuat"));
+  }, e => { loadErr = e.code || "error"; state("err", "Gagal memuat"); renderAll(); });
 
   onSnapshot(collection(db, "transactions"), s => {
     txs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => { const k = t => t.date || t.month + "-15"; return k(b).localeCompare(k(a)) || (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+    txLoaded = true; loadErr = "";
     state(s.metadata.hasPendingWrites ? "saving" : "ok", s.metadata.hasPendingWrites ? "Menyimpan…" : "Tersimpan");
     renderAll();
-  }, () => state("err", "Gagal memuat"));
+  }, e => { loadErr = e.code || "error"; state("err", "Gagal memuat"); renderAll(); });
 }
 
 // ---------- Write ----------
@@ -304,7 +306,15 @@ const seedStudents = async () => { const b = writeBatch(db); SEED.forEach(s => b
 $("btnSeed").onclick = () => guard(async () => { const b = writeBatch(db); SEED.forEach(s => b.set(doc(db, "students", s.nim), s)); await b.commit(); }, "42 mahasiswa ditambahkan");
 
 // ---------- Render ----------
-function renderAll() { renderSummary(); renderForm(); renderMonths(); renderRekap(); renderHist(); $("btnSeed").hidden = !(isAdmin && students.length === 0); $("btnImport").hidden = !(isAdmin && !txs.some(t => t.imported)); $("btnImportOut").hidden = !(isAdmin && ![...LEDGER_OUT, { id: "bb-koreksi-01" }].every(o => txs.some(t => t.id === o.id))); }
+function renderAdminBtns() {
+  $("btnSeed").hidden = !(isAdmin && students.length === 0);
+  $("btnImport").hidden = !(isAdmin && !txs.some(t => t.imported));
+  $("btnImportOut").hidden = !(isAdmin && ![...LEDGER_OUT, { id: "bb-koreksi-01" }].every(o => txs.some(t => t.id === o.id)));
+}
+// Tiap bagian dirender terpisah: kalau satu bagian error, bagian lain tetap tampil.
+function renderAll() {
+  [renderSummary, renderForm, renderMonths, renderRekap, renderHist, renderAdminBtns].forEach(f => { try { f(); } catch (e) { console.error(f.name, e); } });
+}
 
 function renderSummary() {
   const i = txs.filter(t => t.type === "pemasukan").reduce((a, t) => a + val(t), 0);
@@ -320,7 +330,17 @@ function renderForm() {
   if (!$("fMonth").value) $("fMonth").value = new Date().toISOString().slice(0, 7);
 }
 
-const monthsOf = () => [...new Set(txs.map(t => t.month))].sort();
+// Bulan dari yang paling awal sampai paling akhir tanpa celah, jadi bulan kosong (mis. 2026-12) tetap tampil dengan Rp0.
+const monthsOf = () => {
+  const ms = txs.map(t => t.month).filter(m => /^\d{4}-\d{2}$/.test(m || "")).sort();
+  if (!ms.length) return [];
+  const out = [], end = ms[ms.length - 1]; let [y, m] = ms[0].split("-").map(Number);
+  for (let k = ms[0]; out.length < 120; ) {
+    out.push(k); if (k >= end) break;
+    if (++m > 12) { m = 1; y++; } k = `${y}-${String(m).padStart(2, "0")}`;
+  }
+  return out;
+};
 
 function renderMonths() {
   const ms = monthsOf().reverse();
@@ -339,14 +359,22 @@ const shortM = m => `${BULAN[+m.slice(5) - 1]} ${m.slice(2, 4)}`;
 const kfmt = v => (v ? (v >= 1000 ? String(v / 1000).replace(".", ",") + "rb" : String(v)) : "");
 let selNim = null;
 
+function payStats() {
+  const m = new Map();
+  txs.forEach(t => { if (t.type !== "pemasukan" || t.koreksi || !t.nim) return; const o = m.get(t.nim) || { n: 0, total: 0 }; o.n++; o.total += t.amount; m.set(t.nim, o); });
+  return m;
+}
 function renderRekap() {
   const q = $("rSearch").value.trim().toLowerCase(), box = $("rResults"), det = $("rDetail");
   const s = students.find(x => x.nim === selNim);
   if (s) { box.innerHTML = ""; det.innerHTML = studentDetail(s); return; }
-  det.innerHTML = `<p class="hint">Ketik nama atau NIM, lalu pilih mahasiswa untuk melihat tabel pembayaran dan grafiknya.</p>`;
-  const hit = q ? students.filter(x => (x.nama + " " + x.nim).toLowerCase().includes(q)).slice(0, 8) : [];
-  box.innerHTML = hit.map(x => `<button type="button" class="res" onclick="pickStudent('${esc(x.nim)}')"><b>${esc(x.nama)}</b><span>${esc(x.nim)}</span></button>`).join("")
-    || (q ? `<p class="hint">Tidak ada yang cocok.</p>` : "");
+  det.innerHTML = "";
+  const st = payStats();
+  const hit = students.filter(x => !q || (x.nama + " " + x.nim).toLowerCase().includes(q));
+  const head = `<p class="hint">${q ? `${hit.length} mahasiswa cocok.` : `${students.length} mahasiswa.`} Pilih nama untuk melihat tabel pembayaran dan grafiknya.</p>`;
+  const list = hit.map(x => { const p = st.get(x.nim) || { n: 0, total: 0 };
+    return `<button type="button" class="res" onclick="pickStudent('${esc(x.nim)}')"><span class="rn"><b>${esc(x.nama)}</b><small>${esc(x.nim)}</small></span><span class="rc">${p.n ? `<b>${p.n}× bayar</b> · ${rp(p.total)}` : "Belum bayar"}</span></button>`; }).join("");
+  box.innerHTML = head + `<div class="reslist">${list || `<p class="hint">${students.length ? "Tidak ada yang cocok." : "Belum ada data mahasiswa."}</p>`}</div>`;
 }
 window.pickStudent = nim => { selNim = nim; const s = students.find(x => x.nim === nim); $("rSearch").value = s ? s.nama : ""; renderRekap(); };
 $("rSearch").oninput = () => { selNim = null; renderRekap(); };
@@ -359,7 +387,7 @@ function studentDetail(s) {
   const cols = per.map(v => `<div class="col" style="--h:${v / max * 100}%"><span class="v">${kfmt(v)}</span><div class="b ${v >= IURAN ? "full" : v ? "part" : "none"}"></div></div>`).join("");
   return `<div class="sd-head"><div><h3>${esc(s.nama)}</h3><span class="hint">NIM ${esc(s.nim)}</span></div>
     <button type="button" class="btn ghost sm" onclick="pickStudent(null)">Cari yang lain</button></div>
-    <div class="chips"><span class="chip">Total dibayar <b>${rp(total)}</b></span><span class="chip">Bulan terisi <b>${paid} dari ${months.length}</b></span></div>
+    <div class="chips"><span class="chip">Sudah membayar <b>${own.length} kali</b></span><span class="chip">Total dibayar <b>${rp(total)}</b></span><span class="chip">Bulan terisi <b>${paid} dari ${months.length}</b></span></div>
     <div class="plot"><div class="ref" style="bottom:${IURAN / max * 100}%"><i>Iuran ${rp(IURAN)}</i></div>${cols}</div>
     <div class="xl">${months.map(m => `<span>${shortM(m)}</span>`).join("")}</div>
     <div class="scroll"><table><tr><th>Tanggal</th><th>Bulan iuran</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th></tr>` +
@@ -372,6 +400,11 @@ function renderHist() {
   const proof = t => t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—";
   const act = t => isEditor ? `<td style="white-space:nowrap"><button class="btn ghost sm" onclick="editTx('${t.id}')">Ubah</button> <button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : "";
   const th = isEditor ? "<th></th>" : "";
+  if (!txLoaded) {
+    const msg = loadErr ? `Gagal memuat data (${loadErr}). Periksa Firestore Rules lalu muat ulang.` : "Memuat data…";
+    ["histIn", "histOut"].forEach(id => $(id).innerHTML = `<tr><td class="hint">${esc(msg)}</td></tr>`);
+    $("histInSum").textContent = ""; $("histOutSum").textContent = ""; return;
+  }
   const ins = txs.filter(t => t.type === "pemasukan"), outs = txs.filter(t => t.type === "pengeluaran");
   $("histInSum").innerHTML = `<b>${ins.length}</b> transaksi · total <b class="in">${rp(ins.reduce((s, t) => s + val(t), 0))}</b>`;
   $("histOutSum").innerHTML = `<b>${outs.length}</b> transaksi · total <b class="out">${rp(outs.reduce((s, t) => s + t.amount, 0))}</b>`;

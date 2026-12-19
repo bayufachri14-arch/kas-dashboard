@@ -178,3 +178,13 @@ body.welcome::after{background:#ffe27a;animation-delay:1.2s;box-shadow:16vw 36vh
 /* ---- v9: ringkasan riwayat pemasukan / pengeluaran ---- */
 .histsum{margin:0 0 .6rem;font-size:.85rem;color:var(--mute)}
 .histsum b{color:var(--ink)}.histsum b.in{color:var(--in)}.histsum b.out{color:var(--out)}
+
+/* ---- v10: daftar rekap mahasiswa ---- */
+.results{display:block;margin:.5rem 0}
+.reslist{display:grid;gap:.3rem;max-height:380px;overflow-y:auto;padding-right:.2rem}
+.res{align-items:center}
+.res .rn{display:grid;color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.res .rn small{color:var(--mute);font-size:.78rem}
+.res .rc{white-space:nowrap;text-align:right;font-size:.85rem}
+.res .rc b{color:var(--in)}
+@media (max-width:480px){.res{flex-direction:column;align-items:flex-start;gap:.15rem}.res .rc{text-align:left}}
