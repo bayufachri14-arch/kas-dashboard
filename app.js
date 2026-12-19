@@ -369,21 +369,33 @@ function studentDetail(s) {
 }
 
 function renderHist() {
-  $("hist").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th>Tipe</th><th>Nama</th><th>NIM</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th>${isEditor ? "<th></th>" : ""}</tr>` +
-    txs.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td class="${t.koreksi || t.type !== "pemasukan" ? "out" : "in"}">${t.koreksi ? "koreksi" : t.type}</td>
-    <td>${esc(t.nama) || "—"}</td><td>${esc(t.nim)}</td><td class="n">${t.koreksi ? "−" : ""}${rp(t.amount)}</td><td>${esc(t.note)}</td>
-    <td>${t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—"}</td>
-    ${isEditor ? `<td style="white-space:nowrap"><button class="btn ghost sm" onclick="editTx('${t.id}')">Ubah</button> <button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : ""}</tr>`).join("");
+  const proof = t => t.hasProof ? (isEditor ? `<button class="btn ghost sm" onclick="showProof('${t.id}')">Lihat</button>` : "✓") : "—";
+  const act = t => isEditor ? `<td style="white-space:nowrap"><button class="btn ghost sm" onclick="editTx('${t.id}')">Ubah</button> <button class="btn danger" onclick="delTx('${t.id}')">Hapus</button></td>` : "";
+  const th = isEditor ? "<th></th>" : "";
+  const ins = txs.filter(t => t.type === "pemasukan"), outs = txs.filter(t => t.type === "pengeluaran");
+  $("histInSum").innerHTML = `<b>${ins.length}</b> transaksi · total <b class="in">${rp(ins.reduce((s, t) => s + val(t), 0))}</b>`;
+  $("histOutSum").innerHTML = `<b>${outs.length}</b> transaksi · total <b class="out">${rp(outs.reduce((s, t) => s + t.amount, 0))}</b>`;
+  $("histIn").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th>Nama</th><th>NIM</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th>${th}</tr>` +
+    (ins.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td>${esc(t.nama) || "—"}</td><td>${esc(t.nim)}</td>
+      <td class="n ${t.koreksi ? "out" : "in"}">${t.koreksi ? "−" : ""}${rp(t.amount)}</td>
+      <td>${t.koreksi ? `<span class="tag no">koreksi</span> ` : ""}${esc(t.note)}</td><td>${proof(t)}</td>${act(t)}</tr>`).join("")
+      || `<tr><td colspan="8" class="hint">Belum ada pemasukan.</td></tr>`);
+  $("histOut").innerHTML = `<tr><th>Tanggal</th><th>Bulan</th><th class="n">Nominal</th><th>Keterangan</th><th>Bukti</th>${th}</tr>` +
+    (outs.map(t => `<tr><td>${fd(t.date)}</td><td>${mLabel(t.month)}</td><td class="n out">${rp(t.amount)}</td>
+      <td>${t.nama ? esc(t.nama) + " — " : ""}${esc(t.note)}</td><td>${proof(t)}</td>${act(t)}</tr>`).join("")
+      || `<tr><td colspan="6" class="hint">Belum ada pengeluaran.</td></tr>`);
 }
 
 function renderEditors() {
   $("edList").innerHTML = editors.map(m => `<li>${esc(m)}<button class="btn danger" onclick="delEditor('${esc(m)}')">Cabut</button></li>`).join("") || `<li class="hint">Belum ada editor.</li>`;
 }
 
-$("btnCsv").onclick = () => {
-  const head = ["bulan", "tipe", "nama", "nim", "nominal", "keterangan"];
-  const csv = [head, ...txs.map(t => [t.month, t.type, t.nama, t.nim, val(t), t.note])]
+function downloadCsv(type, name) {
+  const head = ["bulan", "tanggal", "nama", "nim", "nominal", "keterangan"];
+  const csv = [head, ...txs.filter(t => t.type === type).map(t => [t.month, t.date || "", t.nama, t.nim, val(t), t.note])]
     .map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "kas-sains-data.csv"; a.click();
-};
+  const el = document.createElement("a");
+  el.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); el.download = name; el.click();
+}
+$("btnCsvIn").onclick = () => downloadCsv("pemasukan", "pemasukan-kas-sains-data.csv");
+$("btnCsvOut").onclick = () => downloadCsv("pengeluaran", "pengeluaran-kas-sains-data.csv");

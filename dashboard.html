@@ -86,10 +86,20 @@
 
   <section class="card">
     <div class="row">
-      <h2>Riwayat transaksi</h2>
-      <button id="btnCsv" class="btn ghost">Unduh CSV</button>
+      <h2>Riwayat pemasukan</h2>
+      <button id="btnCsvIn" class="btn ghost">Unduh CSV</button>
     </div>
-    <div class="scroll"><table id="hist"></table></div>
+    <p id="histInSum" class="histsum"></p>
+    <div class="scroll"><table id="histIn"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Riwayat pengeluaran</h2>
+      <button id="btnCsvOut" class="btn ghost">Unduh CSV</button>
+    </div>
+    <p id="histOutSum" class="histsum"></p>
+    <div class="scroll"><table id="histOut"></table></div>
   </section>
 
   <section id="adminBox" class="card" hidden>

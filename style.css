@@ -174,3 +174,7 @@ body.welcome::after{background:#ffe27a;animation-delay:1.2s;box-shadow:16vw 36vh
   .mascot,.sp,.shine,.gcard,body.welcome::before,body.welcome::after{animation:none}
   .sp{opacity:.8}.shine{-webkit-text-fill-color:var(--ink);color:var(--ink);background:none}
 }
+
+/* ---- v9: ringkasan riwayat pemasukan / pengeluaran ---- */
+.histsum{margin:0 0 .6rem;font-size:.85rem;color:var(--mute)}
+.histsum b{color:var(--ink)}.histsum b.in{color:var(--in)}.histsum b.out{color:var(--out)}
