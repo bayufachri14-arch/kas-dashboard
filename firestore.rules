@@ -9,13 +9,13 @@ service cloud.firestore {
       return isAdmin() || (signedIn() && exists(/databases/$(db)/documents/editors/$(mail())));
     }
 
-    // Semua orang (tanpa login) boleh MELIHAT data
+    // Hanya yang sudah login (Gmail terverifikasi) boleh MELIHAT data
     match /students/{id} {
-      allow read: if true;
+      allow read: if signedIn();
       allow write: if isEditor();
     }
     match /transactions/{id} {
-      allow read: if true;
+      allow read: if signedIn();
       allow create, update: if isEditor()
         && request.resource.data.type in ['pemasukan', 'pengeluaran']
         && request.resource.data.amount is number

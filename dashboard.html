@@ -45,6 +45,28 @@
     <div><span>Total pengeluaran</span><strong id="sOut" class="out">Rp0</strong></div>
   </section>
 
+  <section class="card qris" id="qris">
+    <div class="qinfo">
+      <p class="qkicker">Bayar kas lebih mudah</p>
+      <h2>Bayar Kas dengan QRIS</h2>
+      <p class="qlead">Scan dengan m-banking atau e-wallet apa saja. Tanpa antre, tanpa uang tunai.</p>
+      <ol class="qsteps">
+        <li><span>1</span>Buka aplikasi berlogo QRIS</li>
+        <li><span>2</span>Scan kode di samping, lalu isi nominal iuran</li>
+        <li><span>3</span>Simpan bukti bayar dan kirim ke pengurus kas</li>
+      </ol>
+      <p class="qnote">Nama penerima yang muncul di aplikasi: <b>BBY STORE</b>. Pastikan sama sebelum membayar.</p>
+      <div class="qbtns">
+        <button id="qZoom" class="btn primary" type="button">Perbesar QRIS</button>
+        <a class="btn" href="img/qris.png" download="QRIS-Kas-Sains-Data.png">Unduh QRIS</a>
+      </div>
+    </div>
+    <button id="qFrame" class="qframe" type="button" aria-label="Perbesar QRIS">
+      <img src="img/qris.png" alt="QRIS pembayaran kas Sains Data, BBY STORE" loading="lazy">
+      <span class="sp a">✦</span><span class="sp b">✦</span><span class="sp c">✦</span>
+    </button>
+  </section>
+
   <section id="formBox" class="card" hidden>
     <h2>Catat transaksi</h2>
     <form id="txForm">
@@ -144,6 +166,10 @@
       <button type="submit" class="btn primary">Simpan perubahan</button>
     </div>
   </form>
+</dialog>
+<dialog id="qrisDlg">
+  <img src="img/qris.png" alt="QRIS pembayaran kas Sains Data, BBY STORE">
+  <form method="dialog"><button class="btn">Tutup</button></form>
 </dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>

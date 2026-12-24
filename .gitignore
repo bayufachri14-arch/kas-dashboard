@@ -2,3 +2,6 @@
 *-firebase-adminsdk-*.json
 serviceAccount*.json
 *.pem
+
+/.quarto/
+**/*.quarto_ipynb
